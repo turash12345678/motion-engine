@@ -10,7 +10,8 @@
       "start": 0,
       "end": 2.4,
       "assets": [
-        "hero"
+        "hero",
+        "title"
       ]
     },
     {
@@ -18,7 +19,8 @@
       "start": 1.9,
       "end": 4.3,
       "assets": [
-        "hero"
+        "hero",
+        "title"
       ]
     },
     {
@@ -33,98 +35,126 @@
   "cues": [
     {
       "t": 0.3,
-      "type": "reveal",
-      "label": "blinds-open:start",
+      "type": "tick",
+      "label": "blinds-strip-0",
+      "intensity": 0.5,
+      "scene": "blinds"
+    },
+    {
+      "t": 0.6,
+      "type": "tick",
+      "label": "blinds-strip-1",
+      "intensity": 0.6,
+      "scene": "blinds"
+    },
+    {
+      "t": 0.9,
+      "type": "tick",
+      "label": "blinds-strip-2",
       "intensity": 0.7,
       "scene": "blinds"
     },
     {
       "t": 1.05,
-      "type": "velocityPeak",
+      "type": "whoosh",
       "label": "blinds-open:peak",
       "intensity": 1,
       "scene": "blinds"
     },
     {
-      "t": 1.8,
-      "type": "settle",
-      "label": "blinds-open:settle",
-      "intensity": 0.5,
+      "t": 1.2,
+      "type": "tick",
+      "label": "blinds-strip-3",
+      "intensity": 0.8,
+      "scene": "blinds"
+    },
+    {
+      "t": 1.5,
+      "type": "tick",
+      "label": "blinds-strip-4",
+      "intensity": 0.9,
       "scene": "blinds"
     },
     {
       "t": 1.8,
-      "type": "clipSnap",
+      "type": "snap",
       "label": "blinds-complete",
       "intensity": 0.8,
       "scene": "blinds"
     },
     {
+      "t": 1.9,
+      "type": "settle",
+      "label": "blinds-settle",
+      "intensity": 0.5,
+      "scene": "blinds"
+    },
+    {
       "t": 2.15,
-      "type": "wipe",
-      "label": "transition:blinds-out",
+      "type": "sub_hit",
+      "label": "seam:blinds-out",
       "intensity": 1,
       "scene": "blinds-prism-letter"
     },
     {
-      "t": 2.2,
-      "type": "reveal",
-      "label": "prism-enter:start",
-      "intensity": 0.7,
-      "scene": "prism"
+      "t": 2.15,
+      "type": "whoosh",
+      "label": "transition:blinds-out",
+      "intensity": 0.9,
+      "scene": "blinds-prism-letter"
     },
     {
-      "t": 2.725,
-      "type": "velocityPeak",
-      "label": "prism-enter:peak",
-      "intensity": 1,
-      "scene": "prism"
-    },
-    {
-      "t": 3.25,
-      "type": "settle",
-      "label": "prism-enter:settle",
-      "intensity": 0.5,
+      "t": 2.5,
+      "type": "lens",
+      "label": "prism-enter",
+      "intensity": 0.8,
       "scene": "prism"
     },
     {
       "t": 3.25,
-      "type": "reveal",
-      "label": "prism-exit:start",
+      "type": "whoosh",
+      "label": "prism-sweep:peak",
+      "intensity": 0.9,
+      "scene": "prism"
+    },
+    {
+      "t": 3.5,
+      "type": "lens",
+      "label": "prism-exit",
       "intensity": 0.7,
       "scene": "prism"
     },
     {
-      "t": 3.475,
-      "type": "velocityPeak",
-      "label": "prism-exit:peak",
-      "intensity": 1,
-      "scene": "prism"
-    },
-    {
-      "t": 3.7,
+      "t": 3.8,
       "type": "settle",
-      "label": "prism-exit:settle",
+      "label": "prism-settle",
       "intensity": 0.5,
       "scene": "prism"
     },
     {
       "t": 4.1,
-      "type": "clipSnap",
-      "label": "transition:prism-out",
+      "type": "sub_hit",
+      "label": "seam:prism-out",
       "intensity": 1,
       "scene": "blinds-prism-letter"
     },
     {
+      "t": 4.1,
+      "type": "whoosh",
+      "label": "transition:prism-out",
+      "intensity": 0.9,
+      "scene": "blinds-prism-letter"
+    },
+    {
       "t": 4.4,
-      "type": "thresholdFold",
+      "type": "fold",
       "label": "top-flap-fold",
       "intensity": 1,
       "scene": "letter"
     },
     {
       "t": 5.45,
-      "type": "thresholdFold",
+      "type": "fold",
       "label": "bottom-flap-fold",
       "intensity": 0.9,
       "scene": "letter"

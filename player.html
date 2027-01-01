@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Motion Engine Player</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}
+#stage{position:relative;width:1280px;height:720px}
+.layer{position:absolute;inset:0}</style></head>
+<body><div id="stage"></div>
+<script type="module">
+import { HOUSE_STYLE, clamp01, seg } from './src/motion-primitives.js';
+
+const params = new URLSearchParams(location.search);
+const manifestUrl = params.get('manifest') || 'examples/blinds-prism-letter.json';
+const manifest = await (await fetch(manifestUrl)).json();
+const base = manifestUrl.slice(0, manifestUrl.lastIndexOf('/') + 1);
+
+/* timeline: starts minus transition overlaps (combiner spec) */
+let cursor = 0;
+const timeline = manifest.scenes.map(scene => {
+  const start = cursor;
+  cursor = start + scene.duration -
+    (scene.transitionOut ? scene.transitionOut.duration : 0);
+  return { ...scene, start, end: start + scene.duration };
+});
+const total = cursor;
+window.__duration = total;
+window.__timeline = timeline;
+
+/* instantiate scenes with manifest-injected assets only */
+const stage = document.getElementById('stage');
+const layers = [];
+for (const scene of timeline) {
+  const mod = await import(`./scenes/${scene.id}/scene.js`);
+  const assets = {};
+  for (const key of scene.assets || []) {
+    const v = manifest.assets[key];
+    assets[key] = (typeof v === 'string' && /\.(jpe?g|png|webp)$/i.test(v))
+      ? base + v : v;
+  }
+  if (scene.title) assets.title = scene.title;
+  const layer = document.createElement('div');
+  layer.className = 'layer';
+  stage.appendChild(layer);
+  layers.push({ scene, layer, instance: mod.create(layer, assets, HOUSE_STYLE) });
+}
+window.__ready = () =>
+  layers.every(l => l.instance.ready !== false);
+
+function renderAt(t) {
+  layers.forEach(({ scene, layer, instance }, i) => {
+    const local = t - scene.start;
+    const active = local >= -0.001 && t < scene.end + 0.001;
+    layer.style.display = active ? 'block' : 'none';
+    if (!active) return;
+    layer.style.zIndex = i;
+    layer.style.clipPath = 'none';
+    layer.style.opacity = 1;
+    /* incoming transition mask */
+    const prev = timeline[i - 1];
+    if (prev?.transitionOut && t < prev.end) {
+      const dur = prev.transitionOut.duration;
+      const p = clamp01((t - (prev.end - dur)) / dur);
+      if (prev.transitionOut.type === 'wipe') {
+        const e = seg(p, 0, 1, 'power3InOut');
+        layer.style.clipPath = `inset(0 ${(1 - e) * 100}% 0 0)`;
+      } /* clipSnap: hard cut, no mask */
+    }
+    instance.render(Math.min(Math.max(local, 0), scene.duration),
+                    scene.duration);
+  });
+}
+window.__step = frame => renderAt(frame / manifest.fps);
+renderAt(0);
+</script></body></html>

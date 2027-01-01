@@ -12,23 +12,31 @@ const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 const beats = HOUSE_STYLE.beats;
 
 /* Per-scene cue recipes, timed from the same beats the visuals use */
+/* Cue taxonomy: docs/04-sound-cue-layer.md (8 primitives) */
 const RECIPES = {
   blinds: (cues, d) => {
-    cues.segment(beats.holdIn, d - beats.holdIn - beats.holdOut, 'blinds-open');
-    cues.clipSnap(d - beats.holdOut, 'blinds-complete', 0.8);
+    const span = d - beats.holdIn - beats.holdOut;
+    for (let i = 0; i < 5; i++)
+      cues.add(beats.holdIn + span * (i / 5), 'tick', `blinds-strip-${i}`, 0.5 + i * 0.1);
+    cues.add(beats.holdIn + span / 2, 'whoosh', 'blinds-open:peak', 1);
+    cues.add(d - beats.holdOut, 'snap', 'blinds-complete', 0.8);
+    cues.add(d - beats.holdOut + 0.1, 'settle', 'blinds-settle', 0.5);
   },
   prism: (cues, d) => {
-    cues.segment(beats.holdIn, (d - beats.holdIn) / 2, 'prism-enter');
-    cues.segment(beats.holdIn + (d - beats.holdIn) / 2,
-                 (d - beats.holdIn) / 2 - beats.holdOut, 'prism-exit');
+    const mid = beats.holdIn + (d - beats.holdIn) / 2;
+    cues.add(beats.holdIn + 0.3, 'lens', 'prism-enter', 0.8);
+    cues.add(mid, 'whoosh', 'prism-sweep:peak', 0.9);
+    cues.add(d - beats.holdOut - 0.2, 'lens', 'prism-exit', 0.7);
+    cues.add(d - beats.holdOut + 0.1, 'settle', 'prism-settle', 0.5);
   },
   letter: (cues, d) => {
-    cues.threshold(beats.holdIn + 0.2, 'top-flap-fold', 1);
-    cues.threshold(beats.holdIn + 0.2 + beats.fold + 0.3, 'bottom-flap-fold', 0.9);
+    cues.add(beats.holdIn + 0.2, 'fold', 'top-flap-fold', 1);
+    cues.add(beats.holdIn + 0.2 + beats.fold + 0.3, 'fold', 'bottom-flap-fold', 0.9);
     cues.add(d - beats.holdOut, 'settle', 'letter-flat', 0.6);
   },
   default: (cues, d, id) =>
-    cues.segment(beats.holdIn, d - beats.holdIn - beats.holdOut, id),
+    cues.add(beats.holdIn + (d - beats.holdIn - beats.holdOut) / 2,
+             'whoosh', `${id}:peak`, 1),
 };
 
 let cursor = 0;
@@ -47,8 +55,9 @@ for (const scene of manifest.scenes) {
   const trans = scene.transitionOut;
   if (trans) {
     merged.add(start + scene.duration - trans.duration / 2,
-               trans.type === 'clipSnap' ? 'clipSnap' : 'wipe',
-               `transition:${scene.id}-out`, 1);
+               'sub_hit', `seam:${scene.id}-out`, 1);
+    merged.add(start + scene.duration - trans.duration / 2,
+               'whoosh', `transition:${scene.id}-out`, 0.9);
     cursor = start + scene.duration - trans.duration;
   } else {
     cursor = start + scene.duration;
