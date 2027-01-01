@@ -1,0 +1,12 @@
+{"name":"saas-narrative","totalDuration":6.0,"cues":[
+{"t":1.2,"type":"lens","label":"focus-dim","intensity":0.6,"scene":"saas"},
+{"t":1.9,"type":"snap","label":"trigger-press","intensity":0.9,"scene":"saas"},
+{"t":2.7,"type":"tick","label":"row-0","intensity":0.5,"scene":"saas"},
+{"t":2.85,"type":"tick","label":"row-1","intensity":0.55,"scene":"saas"},
+{"t":3.0,"type":"tick","label":"row-2","intensity":0.6,"scene":"saas"},
+{"t":3.15,"type":"tick","label":"row-3","intensity":0.65,"scene":"saas"},
+{"t":3.3,"type":"tick","label":"row-4","intensity":0.7,"scene":"saas"},
+{"t":3.45,"type":"tick","label":"row-5","intensity":0.75,"scene":"saas"},
+{"t":3.8,"type":"whoosh","label":"chart-rise","intensity":0.8,"scene":"saas"},
+{"t":4.9,"type":"sub_hit","label":"transformed","intensity":0.9,"scene":"saas"},
+{"t":5.5,"type":"settle","label":"calm","intensity":0.5,"scene":"saas"}]}

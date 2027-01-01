@@ -1,0 +1,4 @@
+{"name":"saas-narrative","style":"house-v1","fps":60,"size":[1280,720],
+"assets":{"title":"Inbox, resolved."},
+"scenes":[{"id":"saas-narrative","duration":6.0,"title":"Inbox, resolved.","assets":["title"]}],
+"audio":{"exportCues":["json","csv"],"masterGainDb":-6}}
