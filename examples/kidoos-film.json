@@ -1,0 +1,4 @@
+{"name":"kidoos-film","style":"house-v1","fps":60,"size":[1280,720],
+"assets":{"title":"School bag, sorted."},
+"scenes":[{"id":"kidoos-film","duration":15.0,"title":"School bag, sorted.","assets":["title"]}],
+"audio":{"exportCues":["json","csv"],"masterGainDb":-6}}
