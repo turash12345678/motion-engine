@@ -1,0 +1,140 @@
+{
+  "name": "blinds-prism-letter",
+  "style": "house-v1",
+  "totalDuration": 6.7,
+  "fps": 60,
+  "masterGainDb": -6,
+  "timeline": [
+    {
+      "id": "blinds",
+      "start": 0,
+      "end": 2.4,
+      "assets": [
+        "hero"
+      ]
+    },
+    {
+      "id": "prism",
+      "start": 1.9,
+      "end": 4.3,
+      "assets": [
+        "hero"
+      ]
+    },
+    {
+      "id": "letter",
+      "start": 3.9,
+      "end": 6.7,
+      "assets": [
+        "title"
+      ]
+    }
+  ],
+  "cues": [
+    {
+      "t": 0.3,
+      "type": "reveal",
+      "label": "blinds-open:start",
+      "intensity": 0.7,
+      "scene": "blinds"
+    },
+    {
+      "t": 1.05,
+      "type": "velocityPeak",
+      "label": "blinds-open:peak",
+      "intensity": 1,
+      "scene": "blinds"
+    },
+    {
+      "t": 1.8,
+      "type": "settle",
+      "label": "blinds-open:settle",
+      "intensity": 0.5,
+      "scene": "blinds"
+    },
+    {
+      "t": 1.8,
+      "type": "clipSnap",
+      "label": "blinds-complete",
+      "intensity": 0.8,
+      "scene": "blinds"
+    },
+    {
+      "t": 2.15,
+      "type": "wipe",
+      "label": "transition:blinds-out",
+      "intensity": 1,
+      "scene": "blinds-prism-letter"
+    },
+    {
+      "t": 2.2,
+      "type": "reveal",
+      "label": "prism-enter:start",
+      "intensity": 0.7,
+      "scene": "prism"
+    },
+    {
+      "t": 2.725,
+      "type": "velocityPeak",
+      "label": "prism-enter:peak",
+      "intensity": 1,
+      "scene": "prism"
+    },
+    {
+      "t": 3.25,
+      "type": "settle",
+      "label": "prism-enter:settle",
+      "intensity": 0.5,
+      "scene": "prism"
+    },
+    {
+      "t": 3.25,
+      "type": "reveal",
+      "label": "prism-exit:start",
+      "intensity": 0.7,
+      "scene": "prism"
+    },
+    {
+      "t": 3.475,
+      "type": "velocityPeak",
+      "label": "prism-exit:peak",
+      "intensity": 1,
+      "scene": "prism"
+    },
+    {
+      "t": 3.7,
+      "type": "settle",
+      "label": "prism-exit:settle",
+      "intensity": 0.5,
+      "scene": "prism"
+    },
+    {
+      "t": 4.1,
+      "type": "clipSnap",
+      "label": "transition:prism-out",
+      "intensity": 1,
+      "scene": "blinds-prism-letter"
+    },
+    {
+      "t": 4.4,
+      "type": "thresholdFold",
+      "label": "top-flap-fold",
+      "intensity": 1,
+      "scene": "letter"
+    },
+    {
+      "t": 5.45,
+      "type": "thresholdFold",
+      "label": "bottom-flap-fold",
+      "intensity": 0.9,
+      "scene": "letter"
+    },
+    {
+      "t": 6.1,
+      "type": "settle",
+      "label": "letter-flat",
+      "intensity": 0.6,
+      "scene": "letter"
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>notch</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:Helvetica, Arial, sans-serif; background:#f1ece2; overflow:hidden; }
+  .stage { position:fixed; inset:0; background:#f1ece2; display:flex;
+    align-items:center; justify-content:center; }
+  .logo { border:2px solid #141414; padding:36px 64px 28px; text-align:center; cursor:pointer; }
+  .logo .mark { font-size:84px; font-weight:800; line-height:1; color:#141414; }
+  .logo .word { font-size:64px; font-weight:700; letter-spacing:-.04em; color:#141414; }
+  .confetti { position:fixed; left:0; top:0; border-radius:100%;
+    border:2px solid #141414; background:#fff; pointer-events:none;
+    will-change:transform, opacity; display:flex; align-items:center;
+    justify-content:center; font-weight:800; color:#141414; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="logo" id="logo">
+    <div class="mark">N</div>
+    <div class="word">notch</div>
+  </div>
+</div>
+
+<script>
+const config = { count: 20, sizeMin: 25, sizeMax: 50, burst: 850,
+  spread: 1000, gravity: 2000, fadeAfter: 1000 };
+let seed = 42;
+const rand = () => {
+  seed = (seed * 1664525 + 1013904223) >>> 0;
+  return seed / 4294967296;
+};
+const logo = document.getElementById('logo');
+let particles = [];
+
+function burst() {
+  const rect = logo.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  for (let i = 0; i < config.count; i++) {
+    const size = config.sizeMin + rand() * (config.sizeMax - config.sizeMin);
+    const el = document.createElement('div');
+    el.className = 'confetti';
+    el.textContent = 'N';
+    el.style.width = el.style.height = size + 'px';
+    el.style.fontSize = size * 0.55 + 'px';
+    document.body.appendChild(el);
+    particles.push({
+      el, size,
+      x: cx - size / 2, y: cy - size / 2,
+      vx: (rand() - 0.5) * config.spread,
+      vy: -(0.5 + rand() * 0.5) * config.burst,
+      angle: rand() * 360,
+      spin: (rand() - 0.5) * 900,
+      travel: 0,
+    });
+  }
+}
+logo.addEventListener('mouseenter', burst);
+
+function step(dt) {
+  particles = particles.filter(p => {
+    p.vy += config.gravity * dt;
+    const dx = p.vx * dt, dy = p.vy * dt;
+    p.x += dx; p.y += dy;
+    p.angle += p.spin * dt;
+    p.travel += Math.hypot(dx, dy);
+    let opacity = 1;
+    if (p.travel > config.fadeAfter) {
+      opacity = Math.max(0, 1 - (p.travel - config.fadeAfter) / 150);
+    }
+    p.el.style.opacity = opacity;
+    p.el.style.transform = `translate(${p.x}px, ${p.y}px) rotate(${p.angle}deg)`;
+    if (opacity <= 0) { p.el.remove(); return false; }
+    return true;
+  });
+}
+
+const renderMode = new URLSearchParams(location.search).has('render');
+if (renderMode) {
+  window.__ready = Promise.resolve();
+  const burstFrames = [20, 95, 170, 245, 320];
+  window.__step = frame => {
+    if (burstFrames.includes(frame)) burst();
+    step(1 / 60);
+  };
+} else {
+  let last = performance.now();
+  (function loop(now) {
+    step(Math.min(0.05, (now - last) / 1000));
+    last = now;
+    requestAnimationFrame(loop);
+  })(last);
+}
+</script>
+</body>
+</html>

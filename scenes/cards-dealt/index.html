@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cards Dealt</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:Helvetica, Arial, sans-serif; background:#0a0a0a; overflow:hidden; }
+  .stage { position:fixed; inset:0; background:#0a0a0a; overflow:hidden; }
+  .card { position:absolute; left:50%; top:50%; width:75%; height:75%;
+    border-radius:1rem; display:flex; align-items:center; justify-content:center;
+    will-change:transform; }
+  .card span { font-size:64px; font-weight:700; letter-spacing:-.03em; color:#111; }
+  #c0 { background:#ff7eb6; } #c1 { background:#c6f24e; } #c2 { background:#8b5cf6; }
+  #c2 span { color:#fff; }
+  #c3 { background:#f5edd8; } #c4 { background:#e84393; } #c4 span { color:#fff; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="card" id="c0"><span>Start</span></div>
+  <div class="card" id="c1"><span>Launch</span></div>
+  <div class="card" id="c2"><span>Refine</span></div>
+  <div class="card" id="c3"><span>Ship It</span></div>
+  <div class="card" id="c4"><span>Polish</span></div>
+</div>
+
+<script src="gsap.min.js"></script>
+<script src="ScrollTrigger.min.js"></script>
+<script src="lenis.min.js"></script>
+<script>
+const config = { cardYOffset: -4, cardScaleStep: 0.035,
+  cardEnterRotation: 50, cardEnterX: 350 };
+const cards = [...document.querySelectorAll('.card')];
+const totalCards = cards.length, transitions = totalCards - 1;
+const ease = gsap.parseEase('power2.out');
+const lerp = gsap.utils.interpolate;
+
+function render(progress) {
+  const scaled = Math.min(progress, 0.9999) * transitions;
+  const active = Math.floor(scaled);
+  const seg = ease(scaled - active);
+  cards.forEach((card, i) => {
+    const dir = i % 2 === 0 ? 1 : -1;
+    let x = 0, y = 0, rot = 0, scale = 1;
+    if (i === 0 || i <= active) {
+      const behind = (active - i) + (i <= active ? seg : 0);
+      y = behind * config.cardYOffset;
+      scale = 1 - behind * config.cardScaleStep;
+    } else if (i === active + 1) {
+      x = lerp(dir * config.cardEnterX, 0, seg);
+      rot = lerp(dir * config.cardEnterRotation, 0, seg);
+    } else {
+      x = dir * config.cardEnterX;
+      rot = dir * config.cardEnterRotation;
+    }
+    card.style.zIndex = i;
+    card.style.transform =
+      `translate(-50%,-50%) translate(${x}%, ${y}%) rotate(${rot}deg) scale(${scale})`;
+  });
+}
+
+gsap.registerPlugin(ScrollTrigger);
+const renderMode = new URLSearchParams(location.search).has('render');
+render(0);
+if (!renderMode) {
+  document.body.style.height = '400vh';
+  const lenis = new Lenis({ lerp: 0.1, duration: 1.2, smoothWheel: true });
+  lenis.on('scroll', ScrollTrigger.update);
+  gsap.ticker.add(t => lenis.raf(t * 1000));
+  gsap.ticker.lagSmoothing(0);
+  ScrollTrigger.create({
+    start: 0, end: 'max', scrub: 1,
+    onUpdate: self => render(self.progress),
+  });
+} else {
+  window.__ready = Promise.resolve();
+  window.__step = frame => {
+    const t = frame / 60;
+    /* fast: 4 deals in ~4.8s with short settles */
+    const p = t < 0.35 ? 0 : Math.min(1, (t - 0.35) / 4.8);
+    render(p);
+  };
+}
+</script>
+</body>
+</html>

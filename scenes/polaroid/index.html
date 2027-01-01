@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Infinite Polaroid Slider</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Helvetica,Arial,sans-serif;background:#0a0a0a;overflow:hidden}
+.stage{position:fixed;inset:0;background:#0a0a0a;perspective:1400px}
+.card{position:absolute;left:185px;top:82px;width:420px;height:556px;background:#f4f1ea;
+  padding:18px 18px 72px;box-shadow:0 30px 70px rgba(0,0,0,.65);will-change:transform,filter,opacity}
+.card img{width:100%;height:100%;object-fit:cover;display:block}
+</style></head><body>
+<div class="stage" id="stage"></div>
+<script>
+const config={count:10,move:48,hold:12,startHold:15,finalHold:27};
+const stage=document.getElementById('stage');
+const cards=[];
+for(let i=0;i<config.count;i++){
+  const el=document.createElement('div');
+  el.className='card';
+  el.innerHTML=`<img src="images/${i+1}.jpg" alt="">`;
+  stage.appendChild(el); cards.push(el);
+}
+const wrap=(v,n)=>((v%n)+n)%n;
+// p = continuous scroll position in card units. rel 0 = active,
+// rel>0 = fanned queue trailing right, rel<0 = exiting left.
+// Wrapping rel (mod count) is what makes it loop forever, no clones.
+function apply(p){
+  const n=config.count;
+  cards.forEach((el,i)=>{
+    let rel=wrap(i-p,n);
+    if(rel>n-1) rel-=n; // just-passed card exits on the left
+    let x,y,rot,rotY,scale,blur,bright,opacity=1;
+    if(rel>=0){
+      const fan=1-Math.exp(-0.38*rel);          // compressed spacing
+      x=870*fan;
+      y=44*(1-Math.exp(-0.45*rel));
+      rot=16*(1-Math.exp(-0.55*rel));          // progressive tilt
+      rotY=-42*(1-Math.exp(-0.85*rel));        // edge-on in the queue
+      scale=Math.max(0.52,1-0.058*rel);
+      blur=Math.min(7,rel*1.05);
+      bright=Math.max(0.42,1-0.075*rel);
+    }else{
+      x=rel*400; y=-rel*70; rot=rel*11; rotY=rel*18;
+      scale=1+rel*0.07; blur=-rel*5; bright=1+rel*0.25;
+      opacity=Math.max(0,1+rel*1.15);
+    }
+    el.style.transform=`translate(${x}px,${y}px) rotateY(${rotY}deg) rotate(${rot}deg) scale(${scale})`;
+    el.style.filter=`blur(${blur.toFixed(2)}px) brightness(${bright.toFixed(3)})`;
+    el.style.opacity=opacity;
+    el.style.zIndex=Math.round(1000-rel*10);
+  });
+}
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2; // power3 in-out
+function timeline(frame){
+  const {move,hold,startHold}=config; let f=frame;
+  if(f<startHold)return 0; f-=startHold;
+  for(let i=0;i<5;i++){
+    if(f<move)return i+ease(f/move); f-=move;
+    if(i<4){ if(f<hold)return i+1; f-=hold; }
+  }
+  return 5;
+}
+const total=config.startHold+config.move*5+config.hold*4+config.finalHold; // 330f = 5.5s
+if(new URLSearchParams(location.search).has('render')){
+  window.__ready=Promise.all([...document.images].map(im=>im.complete?1:new Promise(r=>{im.onload=im.onerror=r;})));
+  window.__total=total;
+  window.__step=frame=>apply(timeline(frame));
+}else{
+  let p=0,target=0,snapTimer;
+  const bump=d=>{target+=d;clearTimeout(snapTimer);
+    snapTimer=setTimeout(()=>target=Math.round(target),200);};
+  addEventListener('wheel',e=>bump(e.deltaY*0.0016),{passive:true});
+  let ty=null;
+  addEventListener('touchstart',e=>ty=e.touches[0].clientY,{passive:true});
+  addEventListener('touchmove',e=>{const y=e.touches[0].clientY;
+    if(ty!==null)bump((ty-y)*0.004); ty=y;},{passive:true});
+  (function loop(){p+=(target-p)*0.085;apply(p);requestAnimationFrame(loop);})();
+}
+apply(0);
+</script></body></html>

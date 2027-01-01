@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Journey</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:Helvetica, Arial, sans-serif; background:#f7f5f0; overflow:hidden; }
+  .stage { position:fixed; inset:0; background:#f7f5f0; overflow:hidden; }
+  h1 { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    font-size:110px; font-weight:300; letter-spacing:-.02em; color:#191919; z-index:0; }
+  canvas { position:absolute; inset:0; z-index:1; pointer-events:none; }
+</style>
+</head>
+<body>
+<div class="stage"><h1>Journey</h1></div>
+
+<script type="importmap">
+{ "imports": { "three": "./three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const config = { blurRadius: 0.05, blurZone: 0.25, aberration: 0.05 };
+const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+renderer.setClearColor(0x000000, 0);
+document.querySelector('.stage').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 10);
+camera.position.z = 1;
+
+const shared = {
+  uBlurRadius: { value: 0 }, uBlurZone: { value: config.blurZone },
+  uAberration: { value: 0 }, uViewport: { value: new THREE.Vector2(1600, 900) },
+};
+const planes = [];
+const loader = new THREE.TextureLoader();
+let loaded = 0;
+for (let i = 0; i < 3; i++) {
+  const uniforms = { uTex: { value: null }, ...shared };
+  const mat = new THREE.ShaderMaterial({
+    uniforms, transparent: true,
+    vertexShader: `
+      varying vec2 vUv; varying vec2 vScreen;
+      void main(){
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vScreen = wp.xy;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      varying vec2 vUv; varying vec2 vScreen;
+      uniform sampler2D uTex;
+      uniform float uBlurRadius, uBlurZone, uAberration;
+      uniform vec2 uViewport;
+      void main(){
+        float screenY = vScreen.y / uViewport.y + 0.5;
+        float edgeDist = min(screenY, 1.0 - screenY);
+        float f = clamp(1.0 - edgeDist / uBlurZone, 0.0, 1.0);
+        f = f * f;
+        float radius = uBlurRadius * f;
+        float aberr = uAberration * f;
+        vec3 col = vec3(0.0);
+        float golden = 2.399963;
+        for (int i = 0; i < 24; i++) {
+          float fi = float(i);
+          float r = sqrt((fi + 0.5) / 24.0) * radius;
+          float a = fi * golden;
+          vec2 off = vec2(cos(a), sin(a)) * r;
+          vec2 dir = normalize(off + vec2(0.0001));
+          col.r += texture2D(uTex, vUv + off + dir * aberr).r;
+          col.g += texture2D(uTex, vUv + off).g;
+          col.b += texture2D(uTex, vUv + off - dir * aberr).b;
+        }
+        col /= 24.0;
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+  mesh.visible = false;
+  scene.add(mesh);
+  planes.push({ mesh, uniforms });
+  loader.load(`images/${i + 1}.jpg`, tex => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    uniforms.uTex.value = tex;
+    mesh.visible = true;
+    loaded++;
+  });
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  camera.left = -w / 2; camera.right = w / 2;
+  camera.top = h / 2; camera.bottom = -h / 2;
+  camera.updateProjectionMatrix();
+  shared.uViewport.value.set(w, h);
+  shared.uBlurRadius.value = config.blurRadius * h / h * 0.045;
+  shared.uAberration.value = config.aberration * 0.35;
+}
+addEventListener('resize', resize); resize();
+
+function renderAt(t) {
+  const vh = innerHeight, vw = innerWidth;
+  const imgW = vw * 0.42, imgH = imgW * 1.2, gap = 32;
+  const total = 3 * (imgH + gap);
+  const p = t < 0.3 ? 0 : Math.min(1, (t - 0.3) / 5.0);
+  const scroll = p * (total - vh * 0.4);
+  planes.forEach(({ mesh }, i) => {
+    const top = vh * 0.95 + i * (imgH + gap) - scroll;
+    mesh.scale.set(imgW, imgH, 1);
+    mesh.position.set(0, vh / 2 - top - imgH / 2, 0);
+    mesh.visible = loaded > i && top < vh && top + imgH > 0;
+  });
+  renderer.render(scene, camera);
+}
+
+const renderMode = new URLSearchParams(location.search).has('render');
+if (renderMode) {
+  window.__ready = new Promise(res => {
+    const check = () => loaded >= 3 ? res() : setTimeout(check, 30);
+    check();
+  });
+  window.__step = frame => renderAt(frame / 60);
+} else {
+  let start = null;
+  renderer.setAnimationLoop(ts => {
+    if (!start) start = ts;
+    renderAt(Math.min(6, (ts - start) / 1000));
+  });
+}
+</script>
+</body>
+</html>

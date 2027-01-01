@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ORYZO</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:Helvetica, Arial, sans-serif; background:#12100e; overflow:hidden; }
+  .stage { position:fixed; inset:0; background:#12100e; }
+  h1 { position:absolute; left:48px; top:36px; color:#f0eadf; font-size:40px;
+    font-weight:700; letter-spacing:-.02em; z-index:5; }
+  .frame { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    border:1.5px dotted rgba(240,234,223,.55); z-index:3; pointer-events:none; }
+  .slide { position:absolute; left:50%; top:50%; overflow:hidden; will-change:transform; }
+  .slide img { width:100%; height:100%; object-fit:cover; display:block; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <h1>ORYZO</h1>
+  <div class="frame" id="frame"></div>
+</div>
+
+<script src="gsap.min.js"></script>
+<script src="lenis.min.js"></script>
+<script>
+const config = { slideCount: 6, slideMoveDistance: 1, slideHoldDistance: 0.25,
+  slideEase: 'power2.inOut', imageAspectRatio: 0.75, thumbnailScale: 0.35,
+  thumbnailGap: 12, frameGutter: 15, entryScale: 0.25, entryRotation: 5 };
+const ease = gsap.parseEase(config.slideEase);
+const stage = document.querySelector('.stage');
+const frameEl = document.getElementById('frame');
+const slides = [];
+for (let i = 0; i < config.slideCount; i++) {
+  const d = document.createElement('div');
+  d.className = 'slide';
+  d.innerHTML = `<img src="images/${i + 1}.jpg" alt="">`;
+  stage.appendChild(d);
+  slides.push(d);
+}
+const clamp01 = v => Math.min(1, Math.max(0, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+function layout() {
+  const fh = Math.round(innerHeight - config.frameGutter * 2 - 90);
+  const fw = Math.round(fh * config.imageAspectRatio);
+  frameEl.style.width = fw + 'px';
+  frameEl.style.height = fh + 'px';
+  slides.forEach(s => { s.style.width = fw + 'px'; s.style.height = fh + 'px'; });
+  return { fw, fh };
+}
+let dims = layout();
+addEventListener('resize', () => dims = layout());
+
+function render(progress) {
+  /* progress in slide steps, eased per move with hold plateau handled by caller */
+  const { fw } = dims;
+  const thumbW = fw * config.thumbnailScale;
+  slides.forEach((s, i) => {
+    const offset = i - progress;
+    let x, scale, rot, z;
+    if (offset >= 0) {
+      const e = clamp01(1 - offset);
+      scale = lerp(config.entryScale, 1, e);
+      rot = lerp(config.entryRotation, 0, e);
+      const thumbX = fw / 2 + 70 + (offset - 1) * (thumbW + config.thumbnailGap) + thumbW / 2;
+      x = lerp(thumbX, 0, Math.sqrt(e));
+      z = 2;
+    } else {
+      const e = clamp01(-offset);
+      scale = lerp(1, config.thumbnailScale, e);
+      rot = lerp(0, -3, e);
+      const thumbX = -(fw / 2 + 70 + (e - 1 + Math.max(0, -offset - 1)) * (thumbW + config.thumbnailGap) + thumbW / 2);
+      x = lerp(0, thumbX, Math.sqrt(e));
+      z = 1;
+    }
+    s.style.zIndex = Math.abs(offset) < 0.5 ? 4 : z;
+    s.style.transform = `translate(-50%,-50%) translateX(${x}px) scale(${scale}) rotate(${rot}deg)`;
+  });
+}
+
+/* scroll steps -> eased progress with hold plateau */
+function progressAt(t) {
+  const stepDur = 1.25, hold = 0.3;
+  if (t < 0.35) return 0;
+  const tt = t - 0.35;
+  const step = Math.min(config.slideCount - 2, Math.floor(tt / stepDur));
+  const local = tt - step * stepDur;
+  const move = clamp01(local / (stepDur - hold));
+  return step + ease(move);
+}
+
+const renderMode = new URLSearchParams(location.search).has('render');
+if (renderMode) {
+  window.__ready = new Promise(res => {
+    const imgs = [...document.images]; let done = 0;
+    imgs.forEach(img => {
+      if (img.complete) { if (++done === imgs.length) res(); }
+      else img.onload = img.onerror = () => { if (++done === imgs.length) res(); };
+    });
+  });
+  window.__step = frame => render(progressAt(frame / 60));
+} else {
+  let scrollP = 0;
+  const lenis = new Lenis({ lerp: 0.09, smoothWheel: true });
+  gsap.ticker.add(t => lenis.raf(t * 1000));
+  gsap.ticker.lagSmoothing(0);
+  document.body.style.height = '600vh';
+  lenis.on('scroll', ({ scroll, limit }) => {
+    const raw = (scroll / limit) * (config.slideCount - 1);
+    const step = Math.floor(raw);
+    const frac = raw - step;
+    const moveFrac = clamp01(frac / (config.slideMoveDistance /
+      (config.slideMoveDistance + config.slideHoldDistance)));
+    scrollP = step + ease(moveFrac);
+  });
+  gsap.ticker.add(() => render(scrollP));
+}
+render(0);
+</script>
+</body>
+</html>

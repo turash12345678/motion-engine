@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frames Per Second Matter — Card Trail</title>
+<style>
+  :root { --card-w: min(250px, 35vw); }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Instrument Sans','Inter', system-ui, sans-serif; }
+  .spotlight {
+    position:fixed; inset:0; overflow:hidden; background:#cfd4c5; /* pale sage */
+  }
+  .card, .trail-card {
+    position:absolute; left:0; top:0;
+    width:var(--card-w); aspect-ratio:4/3;
+    border:1px solid #111; will-change:transform;
+  }
+  .card {
+    background:#fff; z-index:2;
+    display:flex; flex-direction:column; justify-content:space-between;
+    padding:calc(var(--card-w) * 0.06);
+  }
+  .card h1 {
+    font-size:calc(var(--card-w) * 0.13); font-weight:700;
+    line-height:1.02; letter-spacing:-.02em; text-transform:uppercase; color:#111;
+  }
+  .card p { font-size:calc(var(--card-w) * 0.045); line-height:1.35; color:#333; }
+</style>
+</head>
+<body>
+<section class="spotlight" id="stage">
+  <div class="card" id="card">
+    <h1>Frames<br>Per Second<br>Matter</h1>
+    <p>One card, a hundred clones, and a trail that remembers every bounce.</p>
+  </div>
+</section>
+
+<script>
+/* ---------- config (his, from the transcript) ---------- */
+const config = {
+  trailCount: 100,
+  speed: 2,        // px per frame, per axis
+  trailGap: 6,     // px spacing between clones along the path
+  colors: ['#00c853','#00b0ff','#2979ff','#651fff','#d500f9','#ff1744','#ff9100','#ffea00'],
+};
+
+const stage = document.getElementById('stage');
+const card = document.getElementById('card');
+
+/* ---------- clones created once, coloured by color-mix across the stops ---------- */
+const clones = [];
+for (let i = 0; i < config.trailCount; i++) {
+  const el = document.createElement('div');
+  el.className = 'trail-card';
+  const t = i / (config.trailCount - 1);                 // 0 near card -> 1 tail
+  const pos = t * (config.colors.length - 1);
+  const lo = Math.floor(pos), hi = Math.min(lo + 1, config.colors.length - 1);
+  const frac = Math.round((pos - lo) * 100);
+  el.style.background =
+    `color-mix(in srgb, ${config.colors[hi]} ${frac}%, ${config.colors[lo]})`;
+  stage.prepend(el);                                     // farther copies behind
+  clones.push(el);
+}
+
+/* ---------- bouncing card + position history ---------- */
+let x, y, vx, vy, history;
+const framesPerCopy = config.trailGap / (config.speed * Math.SQRT2); // ~2.12
+const historyLength = Math.ceil(config.trailCount * framesPerCopy) + 2;
+
+function reset() {
+  x = (innerWidth - card.offsetWidth) / 2;
+  y = (innerHeight - card.offsetHeight) / 2;
+  vx = config.speed; vy = -config.speed;                // right and up
+  history = Array.from({ length: historyLength }, () => ({ x, y }));
+}
+reset();
+
+function step() {
+  x += vx; y += vy;
+  const maxX = innerWidth - card.offsetWidth;
+  const maxY = innerHeight - card.offsetHeight;
+  if (x <= 0 || x >= maxX) { vx = -vx; x = Math.min(Math.max(x, 0), maxX); }
+  if (y <= 0 || y >= maxY) { vy = -vy; y = Math.min(Math.max(y, 0), maxY); }
+  card.style.transform = `translate(${x}px, ${y}px)`;
+
+  history.unshift({ x, y });
+  history.pop();
+
+  clones.forEach((el, i) => {
+    const lookBack = (i + 1) * framesPerCopy;            // fractional -> lerp
+    const a = Math.floor(lookBack), b = Math.min(a + 1, history.length - 1);
+    const f = lookBack - a;
+    const px = history[a].x + (history[b].x - history[a].x) * f;
+    const py = history[a].y + (history[b].y - history[a].y) * f;
+    el.style.transform = `translate(${px}px, ${py}px)`;
+  });
+}
+
+const renderMode = new URLSearchParams(location.search).has('render');
+if (!renderMode) {
+  (function animate() { step(); requestAnimationFrame(animate); })();
+} else {
+  window.__ready = Promise.resolve();
+  window.__step = () => step();                          // one fixed 1/60 step per frame
+}
+</script>
+</body>
+</html>

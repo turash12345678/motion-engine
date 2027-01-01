@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ideas worth following</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:Helvetica, Arial, sans-serif; background:#0d0d0d; overflow:hidden; }
+  .stage { position:fixed; inset:0; background:#0d0d0d; display:flex;
+    align-items:center; justify-content:center; }
+  h1 { color:#f5f2ea; font-size:84px; font-weight:700; letter-spacing:-.03em;
+    text-align:center; line-height:1.02; z-index:2; pointer-events:none; }
+  canvas { position:absolute; inset:0; z-index:1; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <canvas id="cv"></canvas>
+  <h1>Ideas worth<br>following.</h1>
+</div>
+
+<script>
+const config = { imageCount: 12, gridSize: 0.075, gridSpacing: 0.05,
+  cursorReach: 0.35, maxImageScale: 3.5, driftSpeed: 75,
+  followSpeed: 5, revealDuration: 0.5 };
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W, H, items = [], loaded = 0;
+const cursor = { x: -9999, y: -9999 };
+const follower = { x: -9999, y: -9999 };
+
+function build() {
+  W = innerWidth; H = innerHeight;
+  cv.width = W; cv.height = H;
+  const minDim = Math.min(W, H);
+  const cell = config.gridSize * minDim * 2.2;
+  const gap = config.gridSpacing * minDim;
+  const cols = 6, rows = 4;
+  items = [];
+  let n = 0;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const hx = W * 0.08 + c * (W * 0.84 / (cols - 1));
+      const hy = H * 0.14 + r * (H * 0.72 / (rows - 1));
+      const img = new Image();
+      img.src = `images/${(n % config.imageCount) + 1}.jpg`;
+      img.onload = () => loaded++;
+      items.push({ img, hx, hy, x: hx, y: hy, scale: 1, reveal: 0,
+        w: cell, h: cell * 0.75, phase: Math.random() * 6.28 });
+      n++;
+    }
+  }
+}
+addEventListener('resize', build); build();
+addEventListener('mousemove', e => { cursor.x = e.clientX; cursor.y = e.clientY; });
+
+function step(dt, t) {
+  const k = 1 - Math.exp(-config.followSpeed * dt);
+  if (follower.x < -9000) { follower.x = cursor.x; follower.y = cursor.y; }
+  follower.x += (cursor.x - follower.x) * k;
+  follower.y += (cursor.y - follower.y) * k;
+  const reach = config.cursorReach * Math.max(W, H);
+  ctx.clearRect(0, 0, W, H);
+  for (const it of items) {
+    const dx = follower.x - it.hx, dy = follower.y - it.hy;
+    const dist = Math.hypot(dx, dy);
+    const inf = Math.pow(Math.max(0, 1 - dist / reach), 4);
+    const driftX = Math.sin(t * 0.6 + it.phase) * 8;
+    const driftY = Math.cos(t * 0.5 + it.phase) * 6;
+    const tx = it.hx + driftX + dx * inf * 0.85;
+    const ty = it.hy + driftY + dy * inf * 0.85;
+    const ik = 1 - Math.exp(-(3 + inf * 6) * dt);
+    it.x += (tx - it.x) * ik;
+    it.y += (ty - it.y) * ik;
+    const targetScale = 1 + (config.maxImageScale - 1) * inf;
+    it.scale += (targetScale - it.scale) * ik;
+    it.reveal = Math.min(1, it.reveal + dt / config.revealDuration);
+    if (!it.img.complete || !it.img.naturalWidth) continue;
+    const w = it.w * it.scale * it.reveal;
+    const h = it.h * it.scale * it.reveal;
+    ctx.save();
+    ctx.globalAlpha = 0.35 + inf * 0.65;
+    ctx.beginPath();
+    ctx.roundRect(it.x - w / 2, it.y - h / 2, w, h, 8);
+    ctx.clip();
+    ctx.drawImage(it.img, it.x - w / 2, it.y - h / 2, w, h);
+    ctx.restore();
+  }
+}
+
+const renderMode = new URLSearchParams(location.search).has('render');
+if (renderMode) {
+  window.__ready = new Promise(res => {
+    const check = () => loaded >= 12 ? res() : setTimeout(check, 30);
+    check();
+  });
+  window.__step = frame => {
+    const t = frame / 60;
+    cursor.x = W * (0.5 + 0.36 * Math.sin(t * 1.5));
+    cursor.y = H * (0.5 + 0.30 * Math.sin(t * 2.3 + 1));
+    step(1 / 60, t);
+  };
+} else {
+  let last = performance.now();
+  (function loop(now) {
+    step(Math.min(0.05, (now - last) / 1000), now / 1000);
+    last = now;
+    requestAnimationFrame(loop);
+  })(last);
+}
+</script>
+</body>
+</html>

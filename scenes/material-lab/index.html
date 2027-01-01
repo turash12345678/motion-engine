@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Material Lab</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Archivo','Inter', system-ui, sans-serif; background:#0d0d0c; }
+  .scroll-space { height:600vh; }
+  .stage { position:fixed; inset:0; overflow:hidden; background:#0d0d0c; }
+  .headline {
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    font-size:clamp(80px, 11vw, 190px); font-weight:800; letter-spacing:-.02em;
+    line-height:.92; text-align:center; color:#ece7db; text-transform:uppercase;
+    white-space:nowrap; z-index:1;
+  }
+  .card {
+    position:absolute; left:50%; top:50%; z-index:2;
+    overflow:hidden; border-radius:18px; will-change:width,height,transform;
+    background:#111;
+  }
+  .card img {
+    position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+    will-change:transform,opacity;
+  }
+  .card .back { opacity:0; }
+  .card .tint {
+    position:absolute; inset:0; opacity:0; mix-blend-mode:overlay;
+    background:
+      radial-gradient(circle at 30% 35%, rgba(40,90,255,.95), transparent 55%),
+      radial-gradient(circle at 72% 62%, rgba(255,40,60,.95), transparent 55%),
+      radial-gradient(circle at 55% 85%, rgba(120,40,255,.8), transparent 50%);
+  }
+</style>
+</head>
+<body>
+<div class="scroll-space"></div>
+<div class="stage">
+  <div class="headline">Material<br>Lab</div>
+  <div class="card" id="card">
+    <img class="front" id="front" src="images/front.jpg" alt="">
+    <img class="back" id="back" src="images/back.jpg" alt="">
+    <div class="tint" id="tint"></div>
+  </div>
+</div>
+
+<script src="gsap.min.js"></script>
+<script src="ScrollTrigger.min.js"></script>
+<script src="lenis.min.js"></script>
+<script>
+/* config (his, from transcript) */
+const config = {
+  pinLength: 5, riseEnd: 0.35, maskStartScale: 0.45, maskFlipGrowth: 1.05,
+  perspectiveRatio: 1.5, frontImageStartScale: 1.25, backImageStartScale: 1.25,
+  flipStart: 0.45, flipEnd: 0.80,
+};
+const card = document.getElementById('card');
+const front = document.getElementById('front');
+const back = document.getElementById('back');
+const tint = document.getElementById('tint');
+
+const clamp01 = v => Math.min(1, Math.max(0, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeInOut = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const phase = (p, a, b) => clamp01((p - a) / (b - a));
+
+function render(p) {
+  const vw = innerWidth, vh = innerHeight;
+  const cardW = Math.max(260, vw * 0.19), cardH = vh * 0.52;
+
+  /* phase 1: rise from below to centre */
+  const rise = easeOut(phase(p, 0, config.riseEnd));
+  const yOff = lerp(vh * 0.62, 0, rise);
+
+  /* phase 2: flip — width by |cos(angle)|, height perspective correction */
+  const flip = easeInOut(phase(p, config.flipStart, config.flipEnd));
+  const angle = flip * Math.PI;
+  const foreshorten = Math.max(Math.abs(Math.cos(angle)), 0.004);
+  const growth = lerp(1, config.maskFlipGrowth, Math.sin(angle));
+  const heightBoost = 1 + Math.sin(angle) * 0.22 / config.perspectiveRatio * 1.5;
+
+  /* phase 3: expand to full viewport */
+  const expand = easeInOut(phase(p, config.flipEnd, 1));
+
+  let w = cardW * foreshorten * growth;
+  let h = cardH * heightBoost;
+  w = lerp(w, vw, expand);
+  h = lerp(h, vh, expand);
+  const maskScale = w / cardW;
+
+  card.style.width = w + 'px';
+  card.style.height = h + 'px';
+  card.style.borderRadius = lerp(18, 0, expand) + 'px';
+  card.style.transform = `translate(-50%, calc(-50% + ${yOff * (1 - expand)}px))`;
+
+  /* swap faces edge-on */
+  const showBack = flip > 0.5;
+  front.style.opacity = showBack ? 0 : 1;
+  back.style.opacity = showBack ? 1 : 0;
+  tint.style.opacity = showBack ? 0.85 : 0;
+
+  /* counter-scale: image zooms out slower than mask grows = depth */
+  const imgScale = Math.max(config.frontImageStartScale / Math.max(maskScale, 0.45), 1);
+  front.style.transform = `scale(${imgScale})`;
+  back.style.transform = `scale(${Math.max(config.backImageStartScale / Math.max(maskScale, 0.45), 1)})`;
+}
+
+gsap.registerPlugin(ScrollTrigger);
+const renderMode = new URLSearchParams(location.search).has('render');
+render(0);
+if (!renderMode) {
+  const lenis = new Lenis({ lerp: 0.085, smoothWheel: true });
+  lenis.on('scroll', ScrollTrigger.update);
+  gsap.ticker.add(t => lenis.raf(t * 1000));
+  gsap.ticker.lagSmoothing(0);
+  ScrollTrigger.create({
+    trigger: '.scroll-space', start: 'top top', end: 'bottom bottom', scrub: 1,
+    onUpdate: self => render(self.progress),
+  });
+} else {
+  document.querySelector('.scroll-space').style.display = 'none';
+  window.__ready = new Promise(res => {
+    const imgs = [...document.images]; let done = 0;
+    imgs.forEach(img => {
+      if (img.complete) { if (++done === imgs.length) res(); }
+      else img.onload = img.onerror = () => { if (++done === imgs.length) res(); };
+    });
+  });
+  window.__step = frame => {
+    const t = frame / 60;
+    let p;
+    if (t < 0.4) p = 0;
+    else if (t < 7.8) { const x = (t - 0.4) / 7.4; p = x * x * (3 - 2 * x); }
+    else p = 1;
+    render(p);
+  };
+}
+</script>
+</body>
+</html>

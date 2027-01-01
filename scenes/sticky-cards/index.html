@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sticky Cards</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Helvetica,Arial,sans-serif;background:#f3efe4;overflow:hidden;color:#14202e}
+.stage{position:fixed;inset:0;background:#f3efe4}
+.heading{position:absolute;right:72px;top:225px;width:470px;font-size:58px;line-height:1.04;font-weight:700;letter-spacing:-.035em;text-align:right}
+.card{position:absolute;left:92px;top:205px;width:560px;height:302px;border:1.5px solid #c9c4b6;border-radius:16px;background:#f3efe4;transform-origin:center top;will-change:transform}
+.face{position:absolute;inset:0;padding:34px 38px}
+.face h2{font-size:34px;font-weight:600;letter-spacing:-.02em;max-width:11em;line-height:1.12}
+.num{position:absolute;right:34px;bottom:18px;font-size:64px;font-weight:700;color:#ddd6c4;letter-spacing:-.04em}
+.card.blue{background:#2456e6;border-color:#2456e6;color:#fff}
+.arrow{position:absolute;right:30px;bottom:28px;width:52px;height:52px;border-radius:50%;background:#fff;color:#2456e6;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700}
+</style></head><body>
+<div class="stage">
+  <div class="heading">Good things happen in four quick steps!</div>
+  <div id="cards"></div>
+</div>
+<script>
+const config={scaleStep:0.1,yStep:20,rise:560,move:60,hold:25,finalHold:45};
+const data=[
+ {t:'Drop us a line',n:'01'},
+ {t:'We sketch the blueprint',n:'02'},
+ {t:'We sweat the details',n:'03'},
+ {t:'You hit publish',blue:true},
+];
+const wrap=document.getElementById('cards');
+const cards=data.map((d,i)=>{
+  const el=document.createElement('div');
+  el.className='card'+(d.blue?' blue':'');
+  el.style.zIndex=i+1;
+  el.innerHTML=`<div class="face"><h2>${d.t}</h2>${d.blue?'<div class="arrow">&#8594;</div>':`<div class="num">${d.n}</div>`}</div>`;
+  wrap.appendChild(el);
+  return {el,face:el.firstElementChild};
+});
+// s = scroll position in card units, 0..3. Card i sticks when s>=i.
+function apply(s){
+  cards.forEach((c,j)=>{
+    const riseY=Math.max(0,j-s)*config.rise;
+    let scale=1,yOff=0,opacity=1;
+    if(j<3&&s>j){
+      const depth=3-j;
+      const p=Math.min(1,(s-j)/(3-j)); // runs until final card sticks
+      scale=1-config.scaleStep*depth*p;
+      yOff=-config.yStep*depth*p;
+      opacity=1-p;
+    }
+    c.el.style.transform=`translateY(${riseY+yOff}px) scale(${scale})`;
+    c.face.style.opacity=opacity;
+  });
+}
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2; // power3 in-out, Lenis-like
+function timeline(frame){
+  const {move,hold}=config; let f=frame;
+  for(let i=0;i<3;i++){
+    if(f<hold)return i; f-=hold;
+    if(f<move)return i+ease(f/move); f-=move;
+  }
+  return 3;
+}
+const total=config.hold*3+config.move*3+config.finalHold; // 300f = 5s
+if(new URLSearchParams(location.search).has('render')){
+  window.__ready=Promise.resolve(); window.__total=total;
+  window.__step=frame=>apply(timeline(frame));
+}else{
+  let s=0,target=0;
+  addEventListener('wheel',e=>{target=Math.max(0,Math.min(3,target+e.deltaY*0.0022));},{passive:true});
+  addEventListener('click',()=>{target=target>=3?0:Math.min(3,target+1);});
+  (function loop(){s+=(target-s)*0.09;apply(s);requestAnimationFrame(loop);})();
+}
+apply(0);
+</script></body></html>

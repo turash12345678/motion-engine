@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Four quick steps</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:Helvetica, Arial, sans-serif; background:#f4efe4; overflow:hidden; }
+  .stage { position:fixed; inset:0; background:#f4efe4; overflow:hidden; }
+  .layout { position:absolute; left:50%; transform:translateX(-50%);
+    width:min(1200px, 92vw); display:grid; grid-template-columns:1fr 1fr; gap:5vw; }
+  .track { position:relative; }
+  .card { position:absolute; left:0; right:0; height:340px; border-radius:18px;
+    border:1px solid #d8d2c2; background:#fffdf7; transform-origin:center top;
+    will-change:transform; overflow:hidden; }
+  .card.blue { background:#2456e6; border-color:#2456e6; }
+  .face { position:absolute; inset:0; padding:28px; }
+  .face .label { font-size:26px; font-weight:700; color:#16233f; letter-spacing:-.02em; }
+  .card.blue .label { color:#fff; }
+  .face .num { position:absolute; right:24px; bottom:6px; font-size:130px;
+    font-weight:800; color:#2456e6; letter-spacing:-.04em; line-height:1; }
+  .card.blue .num { color:#fff; }
+  .headline { padding-top:22vh; }
+  .headline h1 { font-size:72px; font-weight:800; letter-spacing:-.03em;
+    line-height:1.02; color:#16233f; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="layout">
+    <div class="track" id="track"></div>
+    <div class="headline"><h1>Four quick<br>steps to<br>cover.</h1></div>
+  </div>
+</div>
+
+<script>
+const labels = ['Tell us about you', 'Get matched', 'Compare plans', 'Get in touch'];
+const track = document.getElementById('track');
+const cards = labels.map((label, i) => {
+  const d = document.createElement('div');
+  d.className = 'card' + (i === 3 ? ' blue' : '');
+  d.innerHTML = `<div class="face">
+    <div class="label">${label}</div>
+    <div class="num">${i === 3 ? '↗' : '0' + (i + 1)}</div></div>`;
+  track.appendChild(d);
+  return { el: d, face: d.querySelector('.face') };
+});
+const clamp01 = v => Math.min(1, Math.max(0, v));
+const PIN_TOP = 160, CARD_H = 340, GAP = 60;
+
+function renderAt(t) {
+  const p = t < 0.3 ? 0 : Math.min(1, (t - 0.3) / 5.0);
+  const scroll = p * 3 * (CARD_H + GAP);
+  cards.forEach((card, i) => {
+    const depth = cards.length - 1 - i;
+    const naturalTop = PIN_TOP + i * (CARD_H + GAP) - scroll;
+    const top = Math.max(PIN_TOP, naturalTop);
+    /* recede progress: from own pin to final card pin */
+    const start = i * (CARD_H + GAP);
+    const end = 3 * (CARD_H + GAP);
+    const rp = depth === 0 ? 0 : clamp01((scroll - start) / (end - start));
+    const scale = 1 - 0.1 * depth * rp;
+    const y = -20 * depth * rp;
+    card.el.style.top = top + 'px';
+    card.el.style.transform = `translateY(${y}px) scale(${scale})`;
+    card.face.style.opacity = 1 - rp;
+  });
+}
+
+const renderMode = new URLSearchParams(location.search).has('render');
+if (renderMode) {
+  window.__ready = Promise.resolve();
+  window.__step = frame => renderAt(frame / 60);
+} else {
+  let start = null;
+  (function loop(ts) {
+    if (!start) start = ts;
+    renderAt(Math.min(6, (ts - start) / 1000));
+    requestAnimationFrame(loop);
+  })(performance.now());
+}
+</script>
+</body>
+</html>

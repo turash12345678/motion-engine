@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Orbit Gallery — Snow Globe</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Inter', system-ui, sans-serif; background:#f7f5f0; overflow:hidden; cursor:grab; }
+  body:active { cursor:grabbing; }
+  canvas { display:block; }
+  .label {
+    position:fixed; left:50%; bottom:34px; transform:translateX(-50%);
+    font-size:12px; letter-spacing:.28em; text-transform:uppercase; color:#8a8578;
+    pointer-events:none;
+  }
+  .title {
+    position:fixed; left:36px; top:30px; font-size:13px; letter-spacing:.22em;
+    text-transform:uppercase; color:#2b2b28; pointer-events:none;
+  }
+</style>
+</head>
+<body>
+<div class="title">Orbit — Selected Frames</div>
+<div class="label">Drag to spin</div>
+
+<script type="importmap">
+{ "imports": { "three": "./three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* config (his, from transcript) */
+const config = {
+  totalItems: 10, itemCount: 30, orbRadius: 8.5,
+  minItemSize: 1.0, maxItemSize: 1.5,
+  depthScaleBack: 0.5, depthScaleFront: 1.75,
+  cameraDistance: 11, dragSensitivity: 0.0035, wheelSensitivity: 0.0025,
+  rotationEase: 0.075, momentumFriction: 0.95,
+  parallaxStrength: 1.2, parallaxEase: 0.05,
+};
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#f7f5f0');
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(0, 0, config.cameraDistance);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+const orb = new THREE.Group();
+orb.scale.setScalar(0.6);
+scene.add(orb);
+
+const vertexShader = `
+  varying vec2 vUv; varying vec3 vNormal; varying vec3 vWorldPos;
+  void main() {
+    vUv = uv;
+    vNormal = normalize(mat3(modelMatrix) * normal);
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vWorldPos = wp.xyz;
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }`;
+const fragmentShader = `
+  uniform sampler2D uTexture; uniform float uOpacity;
+  varying vec2 vUv; varying vec3 vNormal; varying vec3 vWorldPos;
+  void main() {
+    vec4 tex = texture2D(uTexture, vUv);
+    vec3 viewDir = normalize(cameraPosition - vWorldPos);
+    float facing = clamp(dot(normalize(vNormal), viewDir), 0.0, 1.0);
+    gl_FragColor = vec4(tex.rgb, tex.a * uOpacity * (0.35 + 0.65 * facing));
+  }`;
+
+const loader = new THREE.TextureLoader();
+const textures = Array.from({ length: config.totalItems }, (_, i) =>
+  loader.load(`images/${i + 1}.jpg`));
+textures.forEach(t => t.colorSpace = THREE.SRGBColorSpace);
+
+const items = [];
+const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+let seed = 7;
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+for (let i = 0; i < config.itemCount; i++) {
+  const y = 1 - (i / (config.itemCount - 1)) * 2;       // 1 .. -1
+  const radiusAtY = Math.sqrt(1 - y * y);
+  const theta = goldenAngle * i;
+  const pos = new THREE.Vector3(
+    Math.cos(theta) * radiusAtY, y, Math.sin(theta) * radiusAtY
+  ).multiplyScalar(config.orbRadius);
+
+  const size = config.minItemSize + rand() * (config.maxItemSize - config.minItemSize);
+  const geo = new THREE.PlaneGeometry(size * 0.78, size); // portrait
+  const mat = new THREE.ShaderMaterial({
+    vertexShader, fragmentShader, transparent: true, depthWrite: false,
+    uniforms: { uTexture: { value: textures[i % config.totalItems] }, uOpacity: { value: 1 } },
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.copy(pos);
+  orb.add(mesh);
+  items.push(mesh);
+}
+
+/* drag + momentum + parallax state */
+let targetRotX = 0.15, targetRotY = 0, velX = 0, velY = 0;
+let dragging = false, lastX = 0, lastY = 0;
+let pointerNX = 0, pointerNY = 0, camX = 0, camY = 0;
+
+addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; velX = velY = 0; });
+addEventListener('pointermove', e => {
+  pointerNX = (e.clientX / innerWidth) * 2 - 1;
+  pointerNY = (e.clientY / innerHeight) * 2 - 1;
+  if (!dragging) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  velY = dx * config.dragSensitivity;
+  velX = dy * config.dragSensitivity;
+  targetRotY += velY;
+  targetRotX = THREE.MathUtils.clamp(targetRotX + velX, -1.1, 1.1);
+});
+addEventListener('pointerup', () => dragging = false);
+addEventListener('wheel', e => { targetRotY += e.deltaY * config.wheelSensitivity * 0.01; });
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const worldPos = new THREE.Vector3();
+function step() {
+  if (!dragging) {                       // momentum decays
+    targetRotY += velY; targetRotX = THREE.MathUtils.clamp(targetRotX + velX, -1.1, 1.1);
+    velX *= config.momentumFriction; velY *= config.momentumFriction;
+  }
+  orb.rotation.y += (targetRotY - orb.rotation.y) * config.rotationEase;
+  orb.rotation.x += (targetRotX - orb.rotation.x) * config.rotationEase;
+
+  camX += (pointerNX * config.parallaxStrength - camX) * config.parallaxEase;
+  camY += (-pointerNY * config.parallaxStrength * 0.6 - camY) * config.parallaxEase;
+  camera.position.x = camX; camera.position.y = camY;
+  camera.lookAt(0, 0, 0);
+
+  orb.updateMatrixWorld();
+  items.forEach(mesh => {
+    mesh.getWorldPosition(worldPos);
+    const depthT = THREE.MathUtils.clamp((worldPos.z / config.orbRadius + 1) / 2, 0, 1);
+    const s = THREE.MathUtils.lerp(config.depthScaleBack, config.depthScaleFront, depthT);
+    mesh.scale.setScalar(s);
+    mesh.material.uniforms.uOpacity.value = THREE.MathUtils.lerp(0.45, 1, depthT);
+    mesh.lookAt(camera.position);        // eye contact: always billboard
+  });
+  renderer.render(scene, camera);
+}
+
+const renderMode = new URLSearchParams(location.search).has('render');
+if (!renderMode) {
+  (function animate() { step(); requestAnimationFrame(animate); })();
+} else {
+  window.__ready = new Promise(res => {
+    let loaded = 0;
+    textures.forEach(t => {
+      const img = t.image;
+      const done = () => { if (++loaded === textures.length) res(); };
+      if (img && img.complete) done();
+      else if (img) { img.onload = done; img.onerror = done; }
+      else setTimeout(done, 800);
+    });
+    setTimeout(res, 4000);
+  });
+  window.__step = frame => {
+    const t = frame / 60;                // scripted drag: flick, momentum, drag back
+    if (t < 0.5) { /* settle */ }
+    else if (t < 3.2) { dragging = true; velY = 0.055; velX = 0.012; targetRotY += velY; targetRotX = THREE.MathUtils.clamp(targetRotX + velX, -1.1, 1.1); pointerNX = 0.5; }
+    else if (t < 5.2) { dragging = false; }                    // momentum spin
+    else if (t < 7.4) { dragging = true; velY = -0.04; velX = -0.02; targetRotY += velY; targetRotX = THREE.MathUtils.clamp(targetRotX + velX, -1.1, 1.1); pointerNX = -0.5; pointerNY = 0.3; }
+    else dragging = false;
+    step();
+  };
+}
+</script>
+</body>
+</html>

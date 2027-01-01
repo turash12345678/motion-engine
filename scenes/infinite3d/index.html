@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Selected Work</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:Helvetica, Arial, sans-serif; background:#fff; overflow:hidden; }
+  .slider { position:fixed; inset:0; overflow:hidden; background:#fff; }
+  .stage { position:absolute; inset:0; perspective:1400px; transform-style:preserve-3d; }
+  .card { position:absolute; left:50%; top:50%; width:min(430px,32vw); aspect-ratio:620/800;
+    margin-left:calc(min(430px,32vw) / -2); margin-top:calc(min(430px,32vw) * 800 / 620 / -2);
+    border-radius:14px; overflow:hidden; will-change:transform; }
+  .card img { width:100%; height:100%; object-fit:cover; display:block; will-change:transform; }
+  .bar { position:absolute; left:0; right:0; top:50%; transform:translateY(-50%);
+    display:flex; justify-content:space-between; padding:0 64px; z-index:50;
+    pointer-events:none; color:#111; font-size:30px; font-weight:700; letter-spacing:-.02em; }
+</style>
+</head>
+<body>
+<section class="slider">
+  <div class="stage" id="stage"></div>
+  <div class="bar"><p>Selected Work</p><p id="title">Mesa Echo</p></div>
+</section>
+
+<script>
+const projects = [
+  ['Mesa Echo', 'images/1.jpg'], ['Still Form', 'images/2.jpg'],
+  ['Quiet Shell', 'images/3.jpg'], ['Soft Peak', 'images/4.jpg'],
+  ['Warm Stone', 'images/5.jpg'], ['Pale Drift', 'images/6.jpg'],
+];
+const config = { wheel: 0.0015, ease: 0.09 };
+const stage = document.getElementById('stage');
+const titleEl = document.getElementById('title');
+const cards = projects.map(([title, src]) => {
+  const d = document.createElement('div');
+  d.className = 'card';
+  d.innerHTML = `<img src="${src}" alt="">`;
+  stage.appendChild(d);
+  return { el: d, img: d.querySelector('img'), title };
+});
+const lerp = (a, b, t) => a + (b - a) * t;
+let scroll = 0, scrollTarget = 0, activeSlide = -1;
+const N = projects.length;
+
+function render() {
+  scroll = lerp(scroll, scrollTarget, config.ease);
+  cards.forEach((card, i) => {
+    let offset = scroll - i;
+    offset = ((offset % N) + N * 1.5) % N - N / 2;
+    if (offset < -1 || offset > 1) {
+      card.el.style.transform = 'translateZ(-2000px) scale(0.01)';
+      card.el.style.zIndex = 0;
+      return;
+    }
+    if (offset <= 0) {
+      const p = 1 + offset;
+      card.el.style.transformOrigin = 'center center';
+      card.el.style.transform = `translateZ(${lerp(-700, 0, p)}px)`;
+      card.img.style.transform = `scale(${lerp(1.25, 1, p)})`;
+      card.el.style.zIndex = Math.round(10 - Math.abs(offset) * 5);
+    } else {
+      const p = offset;
+      const side = i % 2 === 0 ? 1 : -1;
+      card.el.style.transformOrigin = side > 0 ? 'top right' : 'top left';
+      card.el.style.transform =
+        `translate(${side * p * 30}vw, ${-p * 75}vh) translateZ(${p * 300}px) ` +
+        `scale(${lerp(1, 1.5, p)}) rotateX(${p * 40}deg) rotateY(${side * p * 50}deg) rotateZ(${side * p * 8}deg)`;
+      card.img.style.transform = 'scale(1)';
+      card.el.style.zIndex = 20;
+    }
+  });
+  const active = ((Math.round(scroll) % N) + N) % N;
+  if (active !== activeSlide) {
+    activeSlide = active;
+    titleEl.textContent = projects[active][0];
+  }
+}
+
+addEventListener('wheel', e => {
+  e.preventDefault();
+  const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+  scrollTarget += delta * config.wheel;
+}, { passive: false });
+let dragging = false, lastY = 0;
+addEventListener('pointerdown', e => { dragging = true; lastY = e.clientY; });
+addEventListener('pointermove', e => {
+  if (!dragging) return;
+  scrollTarget += (lastY - e.clientY) * config.wheel * 2;
+  lastY = e.clientY;
+});
+addEventListener('pointerup', () => dragging = false);
+
+const renderMode = new URLSearchParams(location.search).has('render');
+if (renderMode) {
+  window.__ready = new Promise(res => {
+    const imgs = [...document.images]; let done = 0;
+    imgs.forEach(img => {
+      if (img.complete) { if (++done === imgs.length) res(); }
+      else img.onload = img.onerror = () => { if (++done === imgs.length) res(); };
+    });
+  });
+  window.__step = frame => {
+    const t = frame / 60;
+    /* fast: one card per ~1.15s with short settle */
+    scrollTarget = t < 0.3 ? 0 : Math.min(4.6, (t - 0.3) / 1.15);
+    render();
+  };
+} else {
+  const loop = () => { render(); requestAnimationFrame(loop); };
+  loop();
+}
+render();
+</script>
+</body>
+</html>
